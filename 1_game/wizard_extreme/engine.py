@@ -1,4 +1,4 @@
-"""Rules engine for Wizard Extreme. See README.md for the rules.
+"""Rules engine for Wizard Extreme. See RULES.md for the rules.
 
 A Round is driven by `legal_actions()` and `apply(action)`. Actions are tuples:
 
