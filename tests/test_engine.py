@@ -71,6 +71,52 @@ class Prediction(unittest.TestCase):
         self.assertEqual(r.current, 2)
         self.assertNotIn(("magician",), r.legal_actions())
 
+    def test_magician_can_be_turned_off(self):
+        for seed in range(30):
+            rng = random.Random(seed)
+            g = Game(3 + seed % 3, seed=seed, use_magician=False)
+            while not g.over:
+                self.assertNotIn(("magician",), g.legal_actions())
+                g.apply(rng.choice(g.legal_actions()))
+                self.assertIsNone(g.round.magician)
+
+    def predict(self, r, count):
+        for _ in range(count):
+            r.apply(next(a for a in r.legal_actions() if a[0] in ("take", "steal")))
+        return ("done",) in r.legal_actions()
+
+    def test_last_player_may_not_make_the_total_15(self):
+        for house_rule, expected in ((True, False), (False, True)):
+            for own in range(8):
+                r = Round.deal(4, house_rule=house_rule, rng=random.Random(1))
+                for count in (5, 4, 2):  # 11, including seals taken from others
+                    self.assertTrue(self.predict(r, count))
+                    r.apply(("done",))
+                self.assertEqual(self.predict(r, own), expected if own == 4 else True)
+
+    def test_total_of_15_is_fine_before_the_last_player(self):
+        r = Round.deal(4)
+        for count in (8, 7, 0):
+            self.assertTrue(self.predict(r, count))
+            r.apply(("done",))
+        self.assertNotIn(("done",), r.legal_actions())  # so 0 is not allowed
+        self.assertIn(("magician",), r.legal_actions())
+
+    def test_last_player_never_gets_stuck(self):
+        r = Round.deal(4)
+        for _ in range(3):
+            r.apply(("done",))
+        self.assertTrue(self.predict(r, 14))
+        self.assertEqual(r.legal_actions(), [("done",)])
+
+    def test_magician_counts_as_zero(self):
+        r = Round.deal(4)
+        r.apply(("magician",))
+        for count in (6, 5):
+            self.predict(r, count)
+            r.apply(("done",))
+        self.assertFalse(self.predict(r, 4))
+
     def test_steal_only_when_middle_is_empty(self):
         r = Round.deal(4, dealer=3)
         for _ in range(3):

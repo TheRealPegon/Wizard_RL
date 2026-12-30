@@ -13,8 +13,10 @@ RED = 0
 
 
 class Reference:
-    def __init__(self, hands, dealer):
+    def __init__(self, hands, dealer, banned_sum=False):
         self.n = len(hands)
+        self.banned_sum = banned_sum
+        self.guess = [0] * self.n
         self.hands = [{(int(c), v) for c, v in h} for h in hands]
         self.own = [Counter() for _ in hands]  # keys: 0-4, "white", "black"
         self.turn = (dealer + 1) % self.n
@@ -33,9 +35,13 @@ class Reference:
         me = self.own[self.turn]
         if self.waiting:
             out = {("done",)}
+            last = self.banned_sum and self.waiting == 1
+            if last and sum(self.guess) == 15:
+                out = set()
             if self.boss is None and not self.colored(self.turn):
                 out.add(("magician",))
-            if self.colored(self.turn) < 15:
+            alone = last and sum(self.guess) == self.guess[self.turn]
+            if self.colored(self.turn) < (14 if alone else 15):
                 for c in range(5):
                     if self.used(c) < (5 if c == RED else 3):
                         out.add(("take", c))
@@ -63,6 +69,8 @@ class Reference:
 
     def do(self, a):
         me = self.own[self.turn]
+        if a[0] in ("take", "steal"):
+            self.guess[self.turn] += 1
         if a[0] == "take":
             me[a[1]] += 1
         elif a[0] == "steal":
@@ -125,11 +133,15 @@ class AgainstReference(unittest.TestCase):
         for seed in range(1500):
             rng = random.Random(seed)
             n = 3 + seed % 3
-            r = Round.deal(n, rng.randrange(n), seed % 4 != 0, rng)
-            ref = Reference(r.hands, r.dealer)
+            banned_sum = seed % 5 != 0
+            r = Round.deal(n, rng.randrange(n), seed % 4 != 0, rng,
+                           forbid_exact_total=banned_sum)
+            ref = Reference(r.hands, r.dealer, banned_sum)
             greed = rng.choice([0, 0.5, 0.9])
             while r.phase is not Phase.OVER:
                 options = r.legal_actions()
+                assert options, seed
+                rare["15 blocked"] += r.phase is Phase.PREDICT and ("done",) not in options
                 assert r.current == ref.turn, seed
                 assert {plain(a) for a in options} == ref.legal(), seed
                 rare["whites gone"] += r.phase is Phase.PREDICT and r.middle_white == 0
@@ -139,7 +151,7 @@ class AgainstReference(unittest.TestCase):
                 r.apply(a)
                 ref.do(plain(a))
             assert r.scores() == ref.scores(), seed
-        for event in ("whites gone", "blacks gone", "steal", "magician",
+        for event in ("15 blocked", "whites gone", "blacks gone", "steal", "magician",
                       "return_white", "take_black"):
             self.assertGreater(rare[event], 50, event)
 

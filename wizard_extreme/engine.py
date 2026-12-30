@@ -61,7 +61,8 @@ def trick_winner(trick):
 
 
 class Round:
-    def __init__(self, hands, dealer=0, magician_base=4):
+    def __init__(self, hands, dealer=0, magician_base=4, use_magician=True,
+                 forbid_exact_total=True):
         self.n = len(hands)
         if self.n not in OFFICIAL_MAX_VALUE:
             raise ValueError("Wizard Extreme needs 3 to 5 players")
@@ -72,6 +73,8 @@ class Round:
         self.hand_size = len(hands[0])
         self.dealer = dealer
         self.magician_base = magician_base
+        self.use_magician = use_magician
+        self.forbid_exact_total = forbid_exact_total
         self.magician = None
         self.middle = list(SEALS)
         self.middle_white = WHITE_SEALS
@@ -87,7 +90,9 @@ class Round:
 
     @classmethod
     def deal(cls, players=4, dealer=0, house_rule=True, rng=None, **kwargs):
-        """The house rule plays with all 75 cards at every player count."""
+        """House rules: play with all 75 cards at every player count, and predictions
+        may not add up to the number of tricks (unless set separately)."""
+        kwargs.setdefault("forbid_exact_total", house_rule)
         if players not in OFFICIAL_MAX_VALUE:
             raise ValueError("Wizard Extreme needs 3 to 5 players")
         deck = make_deck(15 if house_rule else OFFICIAL_MAX_VALUE[players])
@@ -111,10 +116,18 @@ class Round:
 
     def _prediction_actions(self, p):
         held = sum(self.seals[p])
+        limit = self.hand_size
         actions = [("done",)]
-        if self.magician is None and held == 0:
+        if self.forbid_exact_total and self.predicted == self.n - 1:
+            # Everyone's predictions; a stolen seal still counts as its white one.
+            total = sum(map(sum, self.seals)) + sum(self.white)
+            if total == self.hand_size:
+                actions = []
+            if total == held:  # all others predicted 0: never get stuck at the limit
+                limit -= 1
+        if self.use_magician and self.magician is None and held == 0:
             actions.append(("magician",))
-        if held < self.hand_size:
+        if held < limit:
             for c in Color:
                 if self.middle[c]:
                     actions.append(("take", c))
@@ -209,6 +222,8 @@ class Round:
             "phase": self.phase,
             "current": self.current,
             "dealer": self.dealer,
+            "use_magician": self.use_magician,
+            "forbid_exact_total": self.forbid_exact_total,
             "magician": self.magician,
             "seals": [list(s) for s in self.seals],
             "white": list(self.white),
@@ -222,20 +237,32 @@ class Round:
 
 
 class Game:
-    """A full game: one round per player, or six rounds with 3 players."""
+    """A full game: one round per player, or six rounds with 3 players.
 
-    def __init__(self, players=4, house_rule=True, seed=None):
+    Use `record=True` to be able to save the game. It is off by default because
+    training does not need it. `use_magician=False` plays without the Black Magician.
+    """
+
+    def __init__(self, players=4, house_rule=True, seed=None, record=False,
+                 use_magician=True):
         self.players = players
         self.house_rule = house_rule
+        self.use_magician = use_magician
         self.rng = random.Random(seed)
         self.total_rounds = 6 if players == 3 else players
         self.totals = [0] * players
         self.rounds_played = 0
+        # If recording, per round: dealer, dealt hands, every (player, action).
+        self.log = [] if record else None
         self.round = self._deal()
 
     def _deal(self):
-        return Round.deal(self.players, self.rounds_played % self.players,
-                          self.house_rule, self.rng)
+        r = Round.deal(self.players, self.rounds_played % self.players,
+                       self.house_rule, self.rng, use_magician=self.use_magician)
+        if self.log is not None:
+            self.log.append({"dealer": r.dealer, "hands": [list(h) for h in r.hands],
+                             "moves": []})
+        return r
 
     @property
     def over(self):
@@ -247,7 +274,10 @@ class Game:
     def apply(self, action):
         if self.over:
             raise ValueError("the game is over")
+        player = self.round.current
         self.round.apply(action)
+        if self.log is not None:
+            self.log[-1]["moves"].append((player, action))
         if self.round.phase is Phase.OVER:
             self.totals = [t + s for t, s in zip(self.totals, self.round.scores())]
             self.rounds_played += 1

@@ -8,10 +8,26 @@ The project has three parts: a full implementation of the game in Python, agents
 
 Run the tests with `python -m unittest` (Python 3.12, no other packages needed). Compare the computer players with `python -m wizard_extreme.arena`.
 
+## Saving and replaying games
+
+Play a new game between computer players, save it, and open the replay in your browser:
+
+    python -m wizard_extreme.replay --new rule rule rule random
+
+Open a saved game again:
+
+    python -m wizard_extreme.replay games/<name>.json
+
+Games are saved in the `games` folder, which is not uploaded to GitHub. A saved game holds every dealt hand and every choice, and it is checked against the rules when opened.
+
+Add `--no-magician` to this command or to `wizard_extreme.arena` to play without the Black Magician. This is meant for early training: while the players still predict badly, he is worth far too much.
+
+Recording is **off by default**, so training and large matches do not spend time or memory on it. To save a few sample games from a match, run `python -m wizard_extreme.arena --save 2`. From Python, create the game with `Game(record=True)` and call `save_game(game, path, names)` from `wizard_extreme/record.py`.
+
 ## Roadmap
 
 ### 1. Game engine
-Code the entire game in Python: dealing, predictions, seals, the Black Magician, trick play and scoring. The main target is the 4-player game with the house rule below. The deck will be a setting, so the official version can be played too.
+Code the entire game in Python: dealing, predictions, seals, the Black Magician, trick play and scoring. The main target is the 4-player game with the house rules below. The official rules can be played too, as a setting.
 
 ### 2. Testing
 Check the engine for bugs before training anything on it, since agents would learn from any rule mistake. This includes unit tests for the rules and edge cases, plus large numbers of random games to confirm the rules always hold.
@@ -44,6 +60,11 @@ Based on the official German rulebook (Amigo, 2010), except where marked as a ho
 
 - Predicts how many tricks they will win and in which colors, taking one matching seal per trick. Predicting zero is allowed.
 - Takes the Black Magician instead of predicting, if nobody has him yet (see below).
+
+**House rule used in this project:** the predictions may not add up to 15, the number of tricks. So the last player to predict may not choose the number that would make the total exactly 15.
+
+- A seal that was swapped for a white one still counts as one of that player's predicted tricks.
+- The Black Magician counts as 0. The last player may always take him if he is still available.
 
 If a color has run out in the middle, the player takes a seal of that color from any other player, who gets a white seal in exchange. Once all 4 white seals are gone, this is no longer possible (project rule, since the rulebook does not cover it).
 

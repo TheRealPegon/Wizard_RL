@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wizard Extreme replay</title>
+<style>
+:root { --R:#c62f38; --Y:#f0bf2c; --G:#2c8a50; --B:#2b67c4; --V:#a33a97; }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.4 system-ui,"Segoe UI",sans-serif; background:#151b22; color:#e8ecf1; }
+main { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:14px; padding:14px;
+       max-width:1320px; margin:auto; height:100vh; }
+#board { background:radial-gradient(ellipse at center,#2a6650,#1b4435); border:10px solid #4d3423; border-radius:28px;
+         padding:14px 18px; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); grid-template-rows:auto minmax(250px,1fr) auto;
+         gap:8px 20px; min-height:0; overflow:auto; }
+.seat { border-radius:12px; padding:8px 10px; border:2px solid transparent; min-width:0; display:flex; flex-direction:column; gap:9px; }
+.seat.active { background:#0000003d; border-color:#ffffffc0; }
+.seat.right { align-items:flex-end; } .seat.mid { align-items:center; }
+.plate { display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap; }
+.right .plate { justify-content:flex-end; } .mid .plate { justify-content:center; }
+.name { font-weight:700; font-size:17px; }
+.tag { background:#0b0b10; border:1px solid #b79cf0; color:#dccdff; border-radius:5px; padding:1px 8px; font-size:13px; font-weight:600; }
+.muted { color:#c2d3cb; font-size:13px; }
+.points { font-weight:700; }
+.hand { display:flex; width:100%; padding-top:8px; }
+.right .hand { justify-content:flex-end; } .mid .hand { justify-content:center; }
+.hand > div { flex:0 1 29px; min-width:0; position:relative; } .hand > div:last-child { flex:none; width:42px; }
+.card { position:relative; width:42px; height:60px; border-radius:6px; font-weight:700; font-size:16px; line-height:1; color:#fff; padding:5px 0 0 5px;
+        border:1px solid #00000059; box-shadow:-1px 0 3px #0005; }
+.R{background:var(--R)} .Y{background:var(--Y)} .card.Y{color:#2a2000} .G{background:var(--G)}
+.B{background:var(--B)} .V{background:var(--V)} .W{background:#fff} .K{background:#000}
+.card.gone { background:#1c4032; color:#7fa494; border-color:#2f5d4b; box-shadow:none; }
+.card.gone::before { content:""; position:absolute; left:0; bottom:0; width:100%; height:6px; border-radius:0 0 5px 5px; background:var(--c); }
+.gone.R{--c:var(--R)} .gone.Y{--c:var(--Y)} .gone.G{--c:var(--G)} .gone.B{--c:var(--B)} .gone.V{--c:var(--V)}
+.hand.two { flex-wrap:wrap; row-gap:10px; } .hand.two > div, .hand.two > div:last-child { flex:0 0 12.5%; width:auto; }
+.hand.two .card { width:calc(100% - 3px); height:40px; }
+.card.option { transform:translateY(-8px); border:2px solid #fff; padding:4px 0 0 4px; }
+.seals { display:flex; gap:5px; align-items:center; min-height:24px; flex-wrap:wrap; }
+.seal { width:24px; height:24px; border-radius:50%; border:2px solid #ffffffc8; box-shadow:0 1px 3px #0006; }
+#center { grid-column:1/-1; grid-row:2; display:flex; flex-direction:column; align-items:center; gap:6px; min-height:0; }
+#trick { position:relative; flex:1; width:min(100%,420px); min-height:172px; max-height:250px; margin:auto 0; }
+#trick .slot { position:absolute; transform:translate(-50%,-50%); text-align:center; font-size:12px; white-space:nowrap; }
+#trick .card { width:50px; height:66px; font-size:25px; margin:0 auto 2px; padding:0; display:flex; align-items:center; justify-content:center; }
+#trick .card.win { outline:3px solid #fff; outline-offset:2px; }
+#text { text-align:center; font-size:18px; font-weight:600; min-height:26px; }
+#others { text-align:center; font-size:13px; color:#c2d3cb; min-height:19px; }
+#middle { justify-content:center; } #middle .seal { width:17px; height:17px; border-width:1.5px; }
+#right { display:flex; flex-direction:column; gap:10px; min-height:0; }
+#log { flex:1; overflow:auto; background:#212a34; border-radius:10px; padding:6px; min-height:200px; }
+#log button { display:block; width:100%; text-align:left; background:none; border:0; color:inherit;
+              font:inherit; font-size:13px; padding:3px 8px; border-radius:5px; cursor:pointer; }
+#log button:hover { background:#33404e; }
+#log button.now { background:#e8ecf1; color:#151b22; }
+#log h3 { font-size:12px; margin:8px 8px 2px; color:#a9b4c0; }
+#controls { background:#212a34; border-radius:10px; padding:10px; }
+.row { display:flex; gap:6px; margin-bottom:8px; }
+.row button, select { flex:1; font:inherit; font-size:14px; padding:7px 4px; border-radius:6px; border:1px solid #4a5868;
+              background:#2c3846; color:inherit; cursor:pointer; min-width:0; }
+.row button:hover { background:#3a4959; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid #8fc7ff; }
+input[type=range] { width:100%; }
+@media (max-width:900px) { main { grid-template-columns:1fr; height:auto; } #board { min-height:640px; padding:10px; } #log { max-height:300px; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="board">
+    <div id="center">
+      <div class="muted" id="where"></div>
+      <div id="trick"></div>
+      <div id="text" aria-live="polite"></div>
+      <div id="others"></div>
+      <div class="seals" id="middle"></div>
+    </div>
+  </section>
+  <section id="right">
+    <div id="controls">
+      <div class="row">
+        <button id="prev" title="Left arrow">&larr; Back</button>
+        <button id="play" title="Space">Play</button>
+        <button id="next" title="Right arrow">Next &rarr;</button>
+      </div>
+      <div class="row">
+        <button id="prevTrick" title="Up arrow">Previous trick</button>
+        <button id="nextTrick" title="Down arrow">Next trick</button>
+      </div>
+      <div class="row">
+        <select id="round" aria-label="Round"></select>
+        <select id="speed" aria-label="Speed">
+          <option value="2500">Slow</option><option value="1300" selected>Normal</option><option value="500">Fast</option>
+        </select>
+      </div>
+      <input type="range" id="slider" min="0" aria-label="Position in the game">
+      <div class="muted">Keys: &larr; &rarr; step, &uarr; &darr; trick, space plays</div>
+    </div>
+    <div id="log"></div>
+  </section>
+</main>
+<script>
+const D = __REPLAY_DATA__;
+const F = D.frames, N = D.players, L = "RYGBV", $ = id => document.getElementById(id);
+// Seats run clockwise. Each has a grid area, a side, and a place for its trick card (%).
+const SEATS = {
+  3: [["3 / 1 / 4 / 7","mid",50,80], ["1 / 1 / 2 / 4","left",20,24], ["1 / 4 / 2 / 7","right",80,24]],
+  4: [["3 / 1 / 4 / 4","left",28,77], ["1 / 1 / 2 / 4","left",28,23], ["1 / 4 / 2 / 7","right",72,23], ["3 / 4 / 4 / 7","right",72,77]],
+  5: [["3 / 1 / 4 / 4","left",28,77], ["1 / 1 / 2 / 3","left",12,23], ["1 / 3 / 2 / 5","mid",50,23], ["1 / 5 / 2 / 7","right",88,23], ["3 / 4 / 4 / 7","right",72,77]],
+}[N.length];
+const COLORS = {R:"red", Y:"yellow", G:"green", B:"blue", V:"violet", W:"white", K:"black"};
+let at = 0, timer = null;
+// Show red (trump) on the right of every hand.
+D.deals.forEach(hands => hands.forEach(h => h.sort((a, b) => (a[0] === "R") - (b[0] === "R"))));
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function card(code, extra = "") {
+  const c = el("div", "card " + code[0] + " " + extra, code.slice(1));
+  c.title = COLORS[code[0]] + " " + code.slice(1);
+  return c;
+}
+function seals(target, counts) {           // counts: five colors, white, black
+  counts.forEach((n, i) => {
+    for (let k = 0; k < n; k++) {
+      const s = el("span", "seal " + (L + "WK")[i]);
+      s.title = COLORS[(L + "WK")[i]] + " seal";
+      target.append(s);
+    }
+  });
+}
+function isTrickStart(i) { return F[i].kind !== "play" || F[i].trick.length === 1; }
+
+function show(i) {
+  at = Math.max(0, Math.min(F.length - 1, i));
+  const f = F[at], played = f.tricks.reduce((a, b) => a + b, 0);
+  const no = f.kind === "play" ? played + 1 : played;
+  const part = {deal:"Deal", predict:"Predictions", score:"Scoring"}[f.kind] || "Trick " + no;
+  $("where").textContent = `Round ${f.round} of ${D.deals.length} · ${part}` + (D.use_magician ? "" : " · no Black Magician")
+    + (f.kind === "deal" ? "" : ` · ${f.predicted.reduce((a, b) => a + b, 0)} of ${D.deals[f.round - 1][0].length} tricks predicted`);
+  $("middle").replaceChildren(el("span", "muted", "Seals in the middle:"));
+  seals($("middle"), f.middle);
+  $("trick").replaceChildren(...f.trick.map(([p, c]) => {
+    const s = el("div", "slot");
+    s.style.left = SEATS[p][2] + "%"; s.style.top = SEATS[p][3] + "%";
+    s.append(card(c, p === f.winner ? "win" : ""), el("div", "", N[p] + (p === f.winner ? " wins" : "")));
+    return s;
+  }));
+  $("text").textContent = f.text;
+  $("others").textContent = f.others.length ? "Could also have chosen: " + f.others.join(", ")
+    : f.kind !== "play" ? "" : f.other_cards.length ? "Raised cards could also have been played" : "No other legal card";
+  document.querySelectorAll(".seat").forEach(e => e.remove());
+  N.forEach((name, p) => {
+    const [area, side] = SEATS[p], top = area[0] === "1";
+    const seat = el("div", `seat ${side}` + (p === f.player ? " active" : ""));
+    seat.style.gridArea = area;
+    const plate = el("div", "plate");
+    plate.append(el("span", "name", name));
+    if (p === f.magician) plate.append(el("span", "tag", "Black Magician"));
+    const guess = f.predicted[p];
+    plate.append(el("span", "points", `${f.totals[p]} points` + (f.scores ? ` (+${f.scores[p]})` : "")));
+    plate.append(el("span", "muted", (guess !== null ? `predicted ${guess}, won ${f.tricks[p]}` : p === f.magician ? `won ${f.tricks[p]}` : "")
+      + (p === f.dealer ? (guess !== null || p === f.magician ? " · " : "") + "dealer" : "")));
+    const own = el("div", "seals");
+    seals(own, [...f.seals[p], f.white[p], f.black[p]]);
+    if (!own.children.length && guess !== null) own.append(el("span", "muted", "no seals"));
+    const hand = el("div", "hand" + (N.length === 5 && top ? " two" : "")), left = new Set(f.hands[p]);
+    const options = new Set(p === f.player ? f.other_cards : []);
+    D.deals[f.round - 1][p].forEach((c, k) => {
+      const slot = el("div");
+      slot.style.zIndex = k;
+      slot.append(card(c, options.has(c) ? "option" : left.has(c) ? "" : "gone"));
+      hand.append(slot);
+    });
+    seat.append(...(top ? [plate, hand, own] : [own, hand, plate]));  // seals face the middle
+    $("board").append(seat);
+  });
+  $("slider").value = at;
+  $("round").value = f.round;
+  document.querySelectorAll("#log .now").forEach(b => b.classList.remove("now"));
+  const b = $("log").querySelector(`[data-i="${at}"]`);
+  b.classList.add("now");
+  const log = $("log"), y = b.offsetTop - log.offsetTop;
+  if (y < log.scrollTop || y > log.scrollTop + log.clientHeight - 60) log.scrollTop = y - log.clientHeight / 2;
+  history.replaceState(null, "", "#" + at);
+  if (at === F.length - 1) stop();
+}
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+function run() { timer = setInterval(() => show(at + 1), +$("speed").value); $("play").textContent = "Pause"; }
+function toggle() { if (timer) return stop(); if (at === F.length - 1) show(0); run(); }
+function jump(dir) {
+  let i = at + dir;
+  while (i > 0 && i < F.length - 1 && !(F[i].kind === "play" && isTrickStart(i)) && F[i].kind !== "score" && F[i].kind !== "deal") i += dir;
+  show(i);
+}
+
+let round = 0, trick = "";
+F.forEach((f, i) => {
+  if (f.round !== round) {
+    round = f.round;
+    const o = el("option", "", "Round " + round); o.value = round; $("round").append(o);
+    $("log").append(el("h3", "", "ROUND " + round));
+  }
+  if (f.kind === "play" && f.trick.length === 1)
+    $("log").append(el("h3", "", "Trick " + (f.tricks.reduce((a, b) => a + b, 0) + 1)));
+  const b = el("button", "", f.text);
+  b.dataset.i = i;
+  b.onclick = () => { stop(); show(i); };
+  $("log").append(b);
+});
+$("slider").max = F.length - 1;
+$("slider").oninput = e => { stop(); show(+e.target.value); };
+$("round").onchange = e => { stop(); show(F.findIndex(f => f.round === +e.target.value)); };
+$("speed").onchange = () => { if (timer) { stop(); run(); } };
+$("prev").onclick = () => { stop(); show(at - 1); };
+$("next").onclick = () => { stop(); show(at + 1); };
+$("prevTrick").onclick = () => { stop(); jump(-1); };
+$("nextTrick").onclick = () => { stop(); jump(1); };
+$("play").onclick = toggle;
+addEventListener("keydown", e => {
+  if (e.target.matches("select, input")) return;
+  const act = {ArrowLeft: () => show(at - 1), ArrowRight: () => show(at + 1),
+               ArrowUp: () => jump(-1), ArrowDown: () => jump(1)}[e.key];
+  if (act) { e.preventDefault(); stop(); act(); }
+  else if (e.key === " " && !e.target.matches("button")) { e.preventDefault(); toggle(); }
+});
+show(parseInt(location.hash.slice(1)) || 0);
+</script>
+</body>
+</html>

@@ -41,7 +41,7 @@ class RulePlayer:
         kind = actions[0][0]
         if len(actions) == 1:
             return actions[0]
-        if kind == "done":
+        if kind in ("done", "magician", "take", "steal"):
             return self._predict(view, actions)
         if kind == "play":
             cards = [a[1] for a in actions]
@@ -66,7 +66,14 @@ class RulePlayer:
                     # When stealing, hurt the player with the best total.
                     return min(options, key=lambda a: view["totals"][a[2]]
                                if a[0] == "steal" else 0)
-        return ("done",)
+        if ("done",) in actions:
+            return ("done",)
+        # The total may not equal the number of tricks: predict one more, in the
+        # color of the best card not counted yet.
+        def best_card(action):
+            return max((c.value + (5 if c.color == RED else 0) for c in view["hand"]
+                        if c.color == action[1] and not self._strong(c)), default=0)
+        return max((a for a in actions if a[0] in ("take", "steal")), key=best_card)
 
     def _lead(self, view, cards):
         me = view["player"]
