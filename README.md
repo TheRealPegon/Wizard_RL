@@ -4,9 +4,9 @@ Finding the best play in any situation in the card game **Wizard Extreme** (Amig
 
 The project has three parts: a full implementation of the game in Python, agents that learn strong strategy by playing against each other, and a website where you can enter a game situation and see what the computer recommends.
 
-**Status:** the game engine and its tests are written. Training has not started.
+**Status:** the game engine, its tests and two simple computer players (random and rule-based) are written. Training has not started.
 
-Run the tests with `python -m unittest` (Python 3.12, no other packages needed).
+Run the tests with `python -m unittest` (Python 3.12, no other packages needed). Compare the computer players with `python -m wizard_extreme.arena`.
 
 ## Roadmap
 
